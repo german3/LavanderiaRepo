@@ -1568,11 +1568,6 @@ $isAdmin  = $auth->isPosAdmin();
                     <a href="pos_logout.php" class="pos-btn-clear" style="text-decoration:none; display:flex; align-items:center; justify-content:center; gap:0.4rem; padding:0.65rem 1rem; color:#fca5a5; border:1px solid rgba(239,68,68,0.3); font-size:0.85rem;" title="Cerrar sesión y volver al login">
                         🚪 Cerrar Sesión
                     </a>
-                    <?php if ($isAdmin): ?>
-                    <button type="button" onclick="POS.closeModal('modal-apertura-caja')" class="pos-btn-clear" style="color:#94a3b8; border:1px solid rgba(148,163,184,0.3); font-size:0.85rem; padding:0.65rem 1rem;">
-                        ✕ Cancelar
-                    </button>
-                    <?php endif; ?>
                     <button type="submit" class="pos-btn-pay" style="flex:1; justify-content:center; min-width:180px;">
                         Abrir Caja y Comenzar Turno
                     </button>

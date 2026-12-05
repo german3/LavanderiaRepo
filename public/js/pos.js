@@ -2943,9 +2943,8 @@ const POS = {
   },
 
   cerrarModalApertura() {
-    const isAdmin = this.user && this.user.isAdmin;
-    if (!this.caja && !isAdmin) {
-      // Cajero normal sin turno abierto: preguntar si quiere cerrar sesión
+    if (!this.caja) {
+      // Sin turno abierto: preguntar si quiere cerrar sesión
       this.mostrarConfirmacion({
         tipo: "warning",
         titulo: "¿Cerrar Sesión de POS?",
@@ -2959,7 +2958,6 @@ const POS = {
       });
       return;
     }
-    // Admin puede cerrar el modal libremente (para hacer corte del día u otras acciones)
     this.closeModal("modal-apertura-caja");
   },
 
@@ -4624,8 +4622,13 @@ ${cancelHtml}
   closeAllModals() {
     document
       .querySelectorAll(".pos-modal-overlay")
-      .forEach((m) => m.classList.remove("active"));
-    this.activeModal = null;
+      .forEach((m) => {
+        if (m.id === "modal-apertura-caja" && !this.caja) return;
+        m.classList.remove("active");
+      });
+    this.activeModal = !this.caja && document.getElementById("modal-apertura-caja")?.classList.contains("active")
+      ? "modal-apertura-caja"
+      : null;
   },
 
   notifCallback: null,
