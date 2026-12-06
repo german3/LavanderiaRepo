@@ -3376,7 +3376,7 @@ ${cancelHtml}
           this.mostrarMensaje({
             tipo: "success",
             titulo: "¡Turno de Caja Cerrado!",
-            mensaje: `El turno de caja se cerró exitosamente.<br>Diferencia de turno: <strong>$${data.diferencia.toFixed(2)}</strong>${custMsg}<br><br>📊 <strong>Como Administrador, ahora puedes proceder a realizar el Corte General del Día.</strong><br>Todos los turnos de caja están listos para consolidarse.`,
+            mensaje: "",
             btnTexto: "📅 Realizar Corte del Día Ahora",
             btnSecundarioTexto: "Permanecer en el POS",
             bloquearBackdrop: false,
@@ -4673,7 +4673,10 @@ ${cancelHtml}
     }
 
     if (titleEl) titleEl.textContent = titulo;
-    if (msgEl) msgEl.innerHTML = mensaje;
+    if (msgEl) {
+      msgEl.innerHTML = mensaje;
+      msgEl.style.display = mensaje ? "" : "none";
+    }
 
     // Texto del botón principal
     if (btn) {
@@ -4839,7 +4842,10 @@ ${cancelHtml}
     }
 
     if (titleEl) titleEl.textContent = titulo;
-    if (msgEl) msgEl.innerHTML = mensaje;
+    if (msgEl) {
+      msgEl.innerHTML = mensaje;
+      msgEl.style.display = mensaje ? "" : "none";
+    }
 
     if (tipo === "warning" || tipo === "danger") {
       if (iconWrap) iconWrap.style.background = "rgba(239, 68, 68, 0.15)";
@@ -5054,7 +5060,9 @@ ${cancelHtml}
       } else if (data.puede_cortar) {
         if (bannerListo) bannerListo.style.display = "block";
         if (listoSubtituloEl) {
-          listoSubtituloEl.textContent = `Listo para consolidar ${data.turnos.length} corte(s) de caja cerrados.`;
+          listoSubtituloEl.textContent = data.tiene_turno_admin_abierto
+            ? `Listo para consolidar ${data.turnos.length} turno(s). El turno abierto del Administrador se cerrará automáticamente primero al confirmar.`
+            : `Listo para consolidar ${data.turnos.length} corte(s) de caja cerrados.`;
         }
         if (btnEjecutar) {
           btnEjecutar.disabled = false;
@@ -5103,7 +5111,9 @@ ${cancelHtml}
               : `<span style="font-weight:600; color:#93c5fd;">${cajeroApertura}</span> <span style="color:var(--pos-text-muted); font-size:0.72rem;">(A)</span> / <span style="font-weight:600; color:#34d399;">${cajeroCierre}</span> <span style="color:var(--pos-text-muted); font-size:0.72rem;">(C)</span>`;
 
             const fApertura = t.fecha_apertura ? new Date(t.fecha_apertura).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }) : "—";
-            const fCierre = t.fecha_cierre ? new Date(t.fecha_cierre).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }) : "—";
+            const fCierre = t.es_turno_abierto_admin
+              ? `<span style="color:#fbbf24; font-weight:700;">Auto-cierre</span>`
+              : (t.fecha_cierre ? new Date(t.fecha_cierre).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }) : "—");
             const fechaDia = t.fecha_apertura ? new Date(t.fecha_apertura).toLocaleDateString("es-MX", { day: "2-digit", month: "2-digit" }) : "";
 
             const fondoIni = parseFloat(t.monto_inicial || 0).toFixed(2);
@@ -5189,11 +5199,14 @@ ${cancelHtml}
 
     const cant = this._corteDiaData.turnos.length;
     const totVentas = parseFloat(this._corteDiaData.totales.total_ventas || 0).toFixed(2);
+    const notaAutoCierre = this._corteDiaData.tiene_turno_admin_abierto
+      ? "Se cerrará automáticamente el turno actual del Administrador primero y luego se consolidarán"
+      : "Se consolidarán";
 
     this.mostrarConfirmacion({
       tipo: "warning",
       titulo: "¿Realizar Corte General del Día?",
-      mensaje: `Se consolidarán ${cant} turno(s) de caja cerrados con un total de ventas de $${totVentas}.\n\nEsta acción registrará el balance final del día y vinculará todos los turnos. ¿Deseas proceder?`,
+      mensaje: `${notaAutoCierre} ${cant} turno(s) de caja con un total de ventas de $${totVentas}.\n\nEsta acción registrará el balance final del día y vinculará todos los turnos. ¿Deseas proceder?`,
       btnConfirmar: "Sí, realizar corte",
       colorConfirmar: "#6366f1",
       onConfirm: () => this.ejecutarCorteDia()
@@ -5226,6 +5239,12 @@ ${cancelHtml}
 
       this.closeModal("modal-corte-dia");
       this._ultimoCorteDiaEjecutado = data;
+
+      if (data.turno_admin_cerrado_auto || this.caja) {
+        this.caja = null;
+        this.renderCajaStatus();
+        this.loadInitialData();
+      }
 
       this.mostrarMensaje({
         tipo: "success",

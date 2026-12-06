@@ -1110,7 +1110,7 @@ $isAdmin  = $auth->isPosAdmin();
                                         <span>💰 Total de Ventas Realizadas:</span>
                                     </div>
                                     <div style="font-size:0.73rem; font-weight:600; color:#fde68a; margin-top:3px;">
-                                        (Recuerda que el fondo de caja no se contempla en el efectivo total)
+                                        <!-- (Recuerda que el fondo de caja no se contempla en el efectivo total) -->
                                     </div>
                                 </div>
                                 <div id="corte-total-ventas-monto" style="font-size:1.25rem; font-weight:900; color:#f3e8ff; font-family:'JetBrains Mono',monospace; text-align:right; text-shadow:0 0 10px rgba(168,85,247,0.45);">
@@ -1374,7 +1374,7 @@ $isAdmin  = $auth->isPosAdmin();
                     </div>
 
                     <div style="background:linear-gradient(135deg, rgba(99,102,241,0.22), rgba(168,85,247,0.2)); border:1px solid rgba(168,85,247,0.45); border-radius:8px; padding:0.75rem 0.9rem; box-shadow:0 2px 10px rgba(99,102,241,0.15);">
-                        <div style="font-size:0.72rem; color:#e0e7ff; font-weight:700; text-transform:uppercase;">💰 Gran Total Ventas</div>
+                        <div style="font-size:0.72rem; color:#e0e7ff; font-weight:700; text-transform:uppercase;">💰 Total Ventas</div>
                         <div id="corte-dia-tot-ventas" style="font-size:1.3rem; font-weight:900; color:#f3e8ff; font-family:'JetBrains Mono',monospace; margin-top:2px;">$0.00</div>
                     </div>
 
@@ -1502,7 +1502,7 @@ $isAdmin  = $auth->isPosAdmin();
                     <!-- Cajero que inicia el turno -->
                     <div style="background:rgba(30,41,59,0.7); border:1px solid rgba(148,163,184,0.25); border-radius:8px; padding:0.6rem 0.85rem; display:flex; justify-content:space-between; align-items:center; font-size:0.8rem;">
                         <div>
-                            <span style="color:var(--pos-text-muted);">👤 Cajero responsable de apertura:</span>
+                            <span style="color:var(--pos-text-muted);">👤 Cajero:</span>
                             <strong id="apertura-usuario-nombre" style="color:#38bdf8; font-size:0.88rem; margin-left:4px;">Cargando...</strong>
                         </div>
                         <a href="pos_logout.php" style="color:#fca5a5; font-size:0.75rem; text-decoration:none; padding:4px 10px; border-radius:6px; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.3); display:inline-flex; align-items:center; gap:4px; font-weight:600;" title="Iniciar sesión con otro cajero">
@@ -1518,9 +1518,9 @@ $isAdmin  = $auth->isPosAdmin();
                             </span>
                             <span id="apertura-cargas-badge" class="pos-tab-badge badge-proceso" style="font-size:0.75rem; padding:3px 10px;">0 cargas</span>
                         </div>
-                        <p style="font-size:0.78rem; color:var(--pos-text-muted); margin-bottom:0.75rem; line-height:1.4;">
+                        <!-- <p style="font-size:0.78rem; color:var(--pos-text-muted); margin-bottom:0.75rem; line-height:1.4;">
                             Al abrir este turno asumes la custodia de las prendas que no fueron entregadas por turnos anteriores. Recuerda verificar el adeudo antes de entregar cada carga.
-                        </p>
+                        </p> -->
                         
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.65rem; font-size:0.8rem;">
                             <div style="background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); border-radius:8px; padding:0.65rem;">
@@ -1547,7 +1547,7 @@ $isAdmin  = $auth->isPosAdmin();
                         <!-- Botón para ver/ocultar desglose -->
                         <div style="margin-top:0.65rem; text-align:right;">
                             <button type="button" class="pos-btn-clear" style="font-size:0.75rem; padding:0.25rem 0.65rem;" onclick="POS.toggleDetalleAperturaCustodia()">
-                                📋 <span id="apertura-btn-toggle-text">Ver detalle de cargas en custodia</span>
+                                📋 <span id="apertura-btn-toggle-text">Ver detalle</span>
                             </button>
                         </div>
                         <div id="apertura-custodia-detalle-list" style="display:none; margin-top:0.65rem; max-height:160px; overflow-y:auto; border-top:1px solid rgba(255,255,255,0.1); padding-top:0.5rem; font-size:0.75rem;">
@@ -1569,7 +1569,7 @@ $isAdmin  = $auth->isPosAdmin();
                         🚪 Cerrar Sesión
                     </a>
                     <button type="submit" class="pos-btn-pay" style="flex:1; justify-content:center; min-width:180px;">
-                        Abrir Caja y Comenzar Turno
+                        Abrir Caja
                     </button>
                 </div>
             </form>

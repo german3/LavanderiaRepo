@@ -638,7 +638,8 @@ class CajaCorte
         // 1. Verificar si existe algún turno de caja ABIERTO en el sistema
         $sqlAbierta = "SELECT c.*, 
                               uA.nombre AS usuario_nombre,
-                              uA.correo AS usuario_correo
+                              uA.correo AS usuario_correo,
+                              uA.rol AS usuario_rol
                        FROM caja_cortes c
                        LEFT JOIN usuarios uA ON c.usuario_id COLLATE utf8mb4_unicode_ci = uA.id COLLATE utf8mb4_unicode_ci
                        WHERE c.estado = 'ABIERTA'
@@ -648,9 +649,19 @@ class CajaCorte
 
         $ultimoCorteDia = $this->obtenerUltimoCorteDia();
 
-        if (!empty($cajasAbiertas)) {
+        $cajasAbiertasNoAdmin = [];
+        $cajasAbiertasAdmin   = [];
+        foreach ($cajasAbiertas as $ca) {
+            if (strtoupper($ca['usuario_rol'] ?? '') === 'ADMINISTRADOR') {
+                $cajasAbiertasAdmin[] = $ca;
+            } else {
+                $cajasAbiertasNoAdmin[] = $ca;
+            }
+        }
+
+        if (!empty($cajasAbiertasNoAdmin)) {
             $detallesAbiertas = [];
-            foreach ($cajasAbiertas as $ca) {
+            foreach ($cajasAbiertasNoAdmin as $ca) {
                 $nombre = $ca['usuario_nombre'] ?: 'Cajero';
                 $fApertura = !empty($ca['fecha_apertura']) ? date('d/m/Y H:i', strtotime($ca['fecha_apertura'])) : 'Sin fecha';
                 $monto = number_format(floatval($ca['monto_inicial']), 2);
@@ -663,7 +674,7 @@ class CajaCorte
                 'puede_cortar'     => false,
                 'motivo_bloqueo'   => 'TURNO_ABIERTO',
                 'mensaje'          => 'No es posible realizar el corte del día porque actualmente existe un turno de caja abierto. Todos los cajeros deben cerrar su turno y realizar su corte antes de proceder con el corte del día.',
-                'cajas_abiertas'   => $cajasAbiertas,
+                'cajas_abiertas'   => $cajasAbiertasNoAdmin,
                 'cajeros_texto'    => $textoCajeros,
                 'turnos'           => [],
                 'totales'          => null,
@@ -686,6 +697,28 @@ class CajaCorte
                       ORDER BY c.fecha_apertura ASC";
         $stmtTurnos = $this->conn->query($sqlTurnos);
         $turnos = $stmtTurnos ? $stmtTurnos->fetchAll(PDO::FETCH_ASSOC) : [];
+
+        // Si hay turno(s) abierto(s) de Administrador, incluirlos con sus montos actuales
+        // ya que se cerrarán automáticamente al ejecutar el corte del día
+        $tieneTurnoAdminAbierto = !empty($cajasAbiertasAdmin);
+        foreach ($cajasAbiertasAdmin as $ca) {
+            $resTurno = $this->obtenerResumenTurno($ca['id']);
+            if ($resTurno['success']) {
+                $ca['usuario_apertura_nombre']        = $ca['usuario_nombre'] ?: 'Administrador';
+                $ca['usuario_apertura_correo']        = $ca['usuario_correo'] ?? '';
+                $ca['usuario_cierre_nombre']          = $ca['usuario_nombre'] ?: 'Administrador';
+                $ca['usuario_cierre_correo']          = $ca['usuario_correo'] ?? '';
+                $ca['fecha_cierre']                   = date('Y-m-d H:i:s');
+                $ca['total_efectivo']                 = $resTurno['total_efectivo'];
+                $ca['total_tarjeta']                  = $resTurno['total_tarjeta'];
+                $ca['total_transferencia']            = $resTurno['total_transferencia'];
+                $ca['efectivo_declarado']             = $resTurno['total_esperado_efectivo'];
+                $ca['diferencia']                     = 0.0;
+                $ca['total_cobros_turnos_anteriores'] = $resTurno['cobros_turnos_anteriores']['total_general'] ?? 0;
+                $ca['es_turno_abierto_admin']         = true;
+                $turnos[] = $ca;
+            }
+        }
 
         if (empty($turnos)) {
             return [
@@ -743,10 +776,11 @@ class CajaCorte
         $custodia   = $this->obtenerCargasPendientes();
 
         return [
-            'success'          => true,
-            'puede_cortar'     => true,
-            'motivo_bloqueo'   => null,
-            'mensaje'          => 'Listo para consolidar ' . count($turnos) . ' turno(s) de caja.',
+            'success'                   => true,
+            'puede_cortar'              => true,
+            'motivo_bloqueo'            => null,
+            'tiene_turno_admin_abierto' => $tieneTurnoAdminAbierto,
+            'mensaje'                   => 'Listo para consolidar ' . count($turnos) . ' turno(s) de caja.',
             'cajas_abiertas'   => [],
             'cajeros_texto'    => '',
             'turnos'           => $turnos,
@@ -787,23 +821,64 @@ class CajaCorte
             ];
         }
 
-        // 2. Obtener resumen y verificar precondiciones
-        $resumen = $this->obtenerResumenCorteDia();
-        if (!$resumen['puede_cortar']) {
-            return [
-                'success'        => false,
-                'message'        => $resumen['mensaje'],
-                'motivo_bloqueo' => $resumen['motivo_bloqueo'] ?? null,
-                'cajas_abiertas' => $resumen['cajas_abiertas'] ?? []
-            ];
-        }
+        // 2. Verificar cajas abiertas antes de iniciar transacción
+        $sqlAbierta = "SELECT c.*, uA.rol AS usuario_rol
+                       FROM caja_cortes c
+                       LEFT JOIN usuarios uA ON c.usuario_id COLLATE utf8mb4_unicode_ci = uA.id COLLATE utf8mb4_unicode_ci
+                       WHERE c.estado = 'ABIERTA'";
+        $stmtAbierta = $this->conn->query($sqlAbierta);
+        $cajasAbiertas = $stmtAbierta ? $stmtAbierta->fetchAll(PDO::FETCH_ASSOC) : [];
 
-        $turnos   = $resumen['turnos'];
-        $totales  = $resumen['totales'];
-        $custodia = $resumen['custodia_actual'];
+        $cajasAbiertasAdmin = [];
+        foreach ($cajasAbiertas as $ca) {
+            if (strtoupper($ca['usuario_rol'] ?? '') === 'ADMINISTRADOR') {
+                $cajasAbiertasAdmin[] = $ca;
+            } else {
+                $resumenBloqueo = $this->obtenerResumenCorteDia();
+                return [
+                    'success'        => false,
+                    'message'        => $resumenBloqueo['mensaje'],
+                    'motivo_bloqueo' => $resumenBloqueo['motivo_bloqueo'] ?? 'TURNO_ABIERTO',
+                    'cajas_abiertas' => $resumenBloqueo['cajas_abiertas'] ?? []
+                ];
+            }
+        }
 
         try {
             $this->conn->beginTransaction();
+
+            // 2b. Cerrar automáticamente el/los turno(s) abierto(s) de Administrador primero
+            $turnoAdminCerradoAuto = false;
+            foreach ($cajasAbiertasAdmin as $ca) {
+                $resTurno = $this->obtenerResumenTurno($ca['id']);
+                $esperado = $resTurno['success'] ? floatval($resTurno['total_esperado_efectivo']) : floatval($ca['monto_inicial']);
+                $cierreRes = $this->cerrarCaja(
+                    $ca['id'],
+                    $esperado,
+                    'Cierre automático al realizar Corte General del Día',
+                    $adminUsuarioId
+                );
+                if (empty($cierreRes['success'])) {
+                    throw new \RuntimeException($cierreRes['message'] ?? 'No se pudo cerrar automáticamente el turno del administrador.');
+                }
+                $turnoAdminCerradoAuto = true;
+            }
+
+            // 2c. Obtener resumen ya con todos los turnos cerrados
+            $resumen = $this->obtenerResumenCorteDia();
+            if (!$resumen['puede_cortar']) {
+                $this->conn->rollBack();
+                return [
+                    'success'        => false,
+                    'message'        => $resumen['mensaje'],
+                    'motivo_bloqueo' => $resumen['motivo_bloqueo'] ?? null,
+                    'cajas_abiertas' => $resumen['cajas_abiertas'] ?? []
+                ];
+            }
+
+            $turnos   = $resumen['turnos'];
+            $totales  = $resumen['totales'];
+            $custodia = $resumen['custodia_actual'];
 
             // 3. Generar Folio consecutivo CD-000001
             $stmtFolio = $this->conn->query("SELECT MAX(CAST(SUBSTRING(folio, 4) AS UNSIGNED)) as max_folio FROM cortes_diarios");
@@ -859,18 +934,19 @@ class CajaCorte
             $this->conn->commit();
 
             return [
-                'success'              => true,
-                'message'              => "Corte del día {$folio} realizado exitosamente con " . count($turnos) . " turno(s) de caja consolidado(s).",
-                'corte_diario_id'      => $id,
-                'folio'                => $folio,
-                'administrador_nombre' => $admin['nombre'],
-                'fecha_corte'          => date('Y-m-d H:i:s'),
-                'fecha_desde'          => $resumen['fecha_desde'],
-                'fecha_hasta'          => $resumen['fecha_hasta'],
-                'totales'              => $totales,
-                'turnos'               => $turnos,
-                'custodia'             => $custodia,
-                'observaciones'        => $observaciones
+                'success'                  => true,
+                'message'                  => "Corte del día {$folio} realizado exitosamente con " . count($turnos) . " turno(s) de caja consolidado(s).",
+                'corte_diario_id'          => $id,
+                'folio'                    => $folio,
+                'administrador_nombre'     => $admin['nombre'],
+                'fecha_corte'              => date('Y-m-d H:i:s'),
+                'fecha_desde'              => $resumen['fecha_desde'],
+                'fecha_hasta'              => $resumen['fecha_hasta'],
+                'totales'                  => $totales,
+                'turnos'                   => $turnos,
+                'custodia'                 => $custodia,
+                'observaciones'            => $observaciones,
+                'turno_admin_cerrado_auto' => $turnoAdminCerradoAuto
             ];
         } catch (\Throwable $e) {
             if ($this->conn->inTransaction()) {

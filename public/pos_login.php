@@ -575,7 +575,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 </div>
             <?php else: ?>
                 <p class="pos-subtitle">
-                    Ingresa con las credenciales del cajero para operar la terminal de punto de venta y control de caja.
+                  
                 </p>
             <?php endif; ?>
 
@@ -592,7 +592,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     <div>
                         Sesión activa en BackOffice como <strong><?= htmlspecialchars($backOfficeUser['nombre']) ?></strong>.
                         <div style="margin-top:0.15rem; font-size:0.75rem; color:#cbd5e1;">
-                            El POS requiere su propio inicio de sesión para asociar la caja y las ventas al cajero correspondiente.
+                           
                         </div>
                     </div>
                 </div>
